@@ -153,6 +153,7 @@ public sealed partial class DockWindow : Window
         view.Labels = settings.Labels;
         view.Indicator = settings.Indicator;
         view.Bounce = settings.Bounce;
+        view.Badges = settings.Badges;
         view.PetOn = settings.Pet;
         view.SetPetKind(settings.PetKind);
         Restyle();

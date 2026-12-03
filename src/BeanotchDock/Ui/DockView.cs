@@ -58,6 +58,9 @@ public sealed class DockView
     public bool Quiet { get; set; }
     public DockIndicator Indicator { get; set; } = DockIndicator.Dot;
     public bool Bounce { get; set; } = true;
+    // A red dot when an app flashes for attention, with a count of its windows, on the icon's outer corner.
+    public bool Badges { get; set; } = true;
+    private readonly Dictionary<DockItem, Border> badges = [];
     // Where the pointer is along the dock, in the window's pixels; null when it's elsewhere.
     public double? Pointer { get; set; }
     public DockItem? Hovered { get; private set; }
@@ -148,6 +151,7 @@ public sealed class DockView
             canvas.Children.Remove(face);
             canvas.Children.Remove(mark);
             faces.Remove(gone);
+            if (badges.Remove(gone, out var badge)) canvas.Children.Remove(badge);
         }
         foreach (var item in next.Where(i => !faces.ContainsKey(i)))
         {
@@ -271,6 +275,21 @@ public sealed class DockView
                     mark.RadiusX = mark.RadiusY = 2;
                 }
                 mark.Opacity = item.Running && Indicator != DockIndicator.None ? 1 : 0;
+                // The badge on the icon's outer corner: red while it asks for attention, a count when it has several
+                // windows, inset so it stays within the icon the window is clipped to.
+                if (item.IsApp && Badges && (item.AttentionAt is not null || item.Windows.Count > 1))
+                {
+                    var bs = Math.Max(14, w * 0.4);
+                    var badge = BadgeFor(item);
+                    var text = (TextBlock)badge.Child;
+                    text.Text = item.Windows.Count > 1 ? item.Windows.Count.ToString() : "";
+                    text.FontSize = bs * 0.58;
+                    badge.Background = new SolidColorBrush(item.AttentionAt is not null ? Color.FromArgb(255, 255, 59, 48) : Color.FromArgb(255, 110, 110, 118));
+                    Put(badge, At(m + w - bs, iconC + w - bs, bs, bs));
+                    badge.CornerRadius = new CornerRadius(bs / 2);
+                    badge.Visibility = Visibility.Visible;
+                }
+                else if (badges.TryGetValue(item, out var badge)) badge.Visibility = Visibility.Collapsed;
                 if (Pointer is double p && p >= m - Gap / 2 && p < m + w + Gap / 2) Hovered = item;
             }
             item.X = m;
@@ -299,6 +318,21 @@ public sealed class DockView
             label.Visibility = Visibility.Collapsed;
         }
         return shapes;
+    }
+
+    // The badge element for an app, made on first need and kept above its icon.
+    private Border BadgeFor(DockItem item)
+    {
+        if (badges.TryGetValue(item, out var badge)) return badge;
+        var text = new TextBlock
+        {
+            FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        badge = new Border { Child = text, IsHitTestVisible = false };
+        badges[item] = badge;
+        canvas.Children.Insert(canvas.Children.IndexOf(label), badge);
+        return badge;
     }
 
     public void SetPetKind(string kind)

@@ -55,6 +55,8 @@ public sealed class DockSettings
     public bool HideInFullscreen { get; set; } = true;
     // Live pictures of an app's windows above its icon when the pointer rests on it.
     public bool WindowPreviews { get; set; } = true;
+    // A badge on an app's icon: a red dot when it flashes for attention (a new message), with a count of its windows.
+    public bool Badges { get; set; } = true;
 
     // Items
     // Windows' Start button at the head of the dock, since the taskbar that holds it is out of sight.
@@ -93,8 +95,8 @@ public sealed class DockSettings
         var d = new DockSettings();
         (IconSize, Magnify, Magnification, Edge, Display, Theme, Opacity, Roundness, Spacing, Margin, Labels, Indicator, IconStyle) =
             (d.IconSize, d.Magnify, d.Magnification, d.Edge, d.Display, d.Theme, d.Opacity, d.Roundness, d.Spacing, d.Margin, d.Labels, d.Indicator, d.IconStyle);
-        (AutoHide, HideDelay, Bounce, ShowRunning, ClickMinimizes, HideInFullscreen) =
-            (d.AutoHide, d.HideDelay, d.Bounce, d.ShowRunning, d.ClickMinimizes, d.HideInFullscreen);
+        (AutoHide, HideDelay, Bounce, ShowRunning, ClickMinimizes, HideInFullscreen, WindowPreviews, Badges) =
+            (d.AutoHide, d.HideDelay, d.Bounce, d.ShowRunning, d.ClickMinimizes, d.HideInFullscreen, d.WindowPreviews, d.Badges);
         (StartButton, Downloads, Trash, Clock, Separator, DownloadsStack, ShowRecent) =
             (d.StartButton, d.Downloads, d.Trash, d.Clock, d.Separator, d.DownloadsStack, d.ShowRecent);
     }

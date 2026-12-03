@@ -29,6 +29,7 @@
 - **Click like a Mac:** an open app comes to the front, restored if minimized; one that isn't open starts with a bounce.
 - **Start, Downloads and the Recycle Bin:** Start at the head; Downloads and the bin at the end. Drop files on the bin to throw them away, or on an app to open them there.
 - **Window previews:** rest the pointer on an open app to see its windows, live; click one to bring it forward.
+- **Badges:** a red dot when an app flashes for your attention, with a count of its open windows.
 - **Any folder as a stack:** drop a folder on the dock's end, or right-click › **Add Folder to Dock**.
 - **A clock on the dock:** a 24-hour clock at the end, since the taskbar's is out of sight; click it for the calendar.
 - **A pet on your dock:** Beanotch's pixel friends sit on the bar, stroll along it and hop when an app opens.
