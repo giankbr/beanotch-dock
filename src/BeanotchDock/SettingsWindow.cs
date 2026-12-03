@@ -1,5 +1,6 @@
 using BeanotchDock.Services;
 using Microsoft.UI.Text;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -54,6 +55,9 @@ public sealed partial class SettingsWindow : Window
                 Slide(1.1, 3, 0.05, settings.Magnification, v => settings.Magnification = v, v => $"{v:0.00}×")) : null,
             Row("Position on screen", "",
                 Choose(settings.Edge, v => settings.Edge = v)),
+            Screens() is { Length: > 1 } screens ? Row("Screen", "Which display the dock lives on",
+                ChooseText(screens, settings.Display < 0 || settings.Display >= screens.Length - 1 ? 0 : settings.Display + 1,
+                    i => settings.Display = i == 0 ? -1 : i - 1)) : null,
             Row("Look", "Auto follows Windows' light or dark mode",
                 Choose(settings.Theme, v => settings.Theme = v)),
             Row("Glass", "How see-through the bar is",
@@ -87,6 +91,8 @@ public sealed partial class SettingsWindow : Window
                 Toggle(settings.HideInFullscreen, v => settings.HideInFullscreen = v)),
             Row("Window previews", "Rest the pointer on an open app to see its windows; click one to bring it forward",
                 Toggle(settings.WindowPreviews, v => settings.WindowPreviews = v)),
+            Row("Badges", "A red dot when an app flashes for attention, with a count of its open windows",
+                Toggle(settings.Badges, v => settings.Badges = v)),
             Row("Show suggested and recent apps in Dock", "The last few apps you closed, after a divider",
                 Toggle(settings.ShowRecent, v => settings.ShowRecent = v)),
             Row("Keyboard shortcut", "Ctrl+Alt+D turns hiding on and off, as ⌥⌘D does on the Mac", null));
@@ -103,6 +109,7 @@ public sealed partial class SettingsWindow : Window
             Row("Folders", settings.Folders.Count == 0 ? "Drop a folder on the dock's end, or right-click the dock › Add Folder"
                                                        : string.Join(", ", settings.Folders.Select(f => Path.GetFileName(f.TrimEnd('\\')))), null),
             Row("Recycle Bin", "At the very end; drop files on it to throw them away", Toggle(settings.Trash, v => settings.Trash = v)),
+            Row("Clock", "A 24-hour clock at the end, since the taskbar's is hidden; click it for the calendar", Toggle(settings.Clock, v => settings.Clock = v)),
             Row("Divider", "The line before Downloads and the Recycle Bin", Toggle(settings.Separator, v => settings.Separator = v)));
         Pins();
 
@@ -267,6 +274,21 @@ public sealed partial class SettingsWindow : Window
         box.SelectedIndex = selected;
         box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) { set(box.SelectedIndex); Changed(); } };
         return box;
+    }
+
+    // "Primary (follow)" and one option per display, with its size; a single screen gives just the one, so no row shows.
+    private static string[] Screens()
+    {
+        var all = DisplayArea.FindAll();
+        if (all.Count <= 1) return ["Primary"];
+        var primary = DisplayArea.Primary.DisplayId.Value;
+        var options = new List<string> { "Primary (follow)" };
+        for (var i = 0; i < all.Count; i++)
+        {
+            var b = all[i].OuterBounds;
+            options.Add($"Display {i + 1} ({b.Width}×{b.Height}){(all[i].DisplayId.Value == primary ? " — primary" : "")}");
+        }
+        return [.. options];
     }
 
     private static readonly string[] Pets = ["bean", "cat", "frog", "ghost", "dog", "panda", "bunny", "robot"];

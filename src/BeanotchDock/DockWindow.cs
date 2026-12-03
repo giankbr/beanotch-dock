@@ -39,6 +39,7 @@ public sealed partial class DockWindow : Window
     private readonly DockItem downloads = new() { Kind = ItemKind.Downloads, Key = "downloads", Label = "Downloads" };
     private readonly DockItem trash = new() { Kind = ItemKind.Trash, Key = "trash", Label = "Recycle Bin" };
     private readonly DockItem start = new() { Kind = ItemKind.Start, Key = "start", Label = "Start" };
+    private readonly DockItem clock = new() { Kind = ItemKind.Clock, Key = "clock", Label = "Clock" };
     private bool hiddenForFullscreen;
     private bool animating;
     private double scale = 1;
@@ -94,7 +95,7 @@ public sealed partial class DockWindow : Window
         // The running apps, checked twice a second: cheap, and it also catches title and icon changes.
         poll = ui.CreateTimer();
         poll.Interval = TimeSpan.FromMilliseconds(500);
-        poll.Tick += (_, _) => { Refresh(); WatchFullscreen(); };
+        poll.Tick += (_, _) => { WatchScreen(); Refresh(); WatchFullscreen(); };
         poll.Start();
         // With auto-hide on, the pointer at the screen's bottom edge brings the dock up.
         hideCheck = ui.CreateTimer();
@@ -108,6 +109,12 @@ public sealed partial class DockWindow : Window
         petTimer.Interval = TimeSpan.FromSeconds(23);
         petTimer.Tick += (_, _) => { if (Random.Shared.Next(3) > 0) view.Walk(); };
         petTimer.Start();
+
+        // The clock on the dock, nudged to redraw every few seconds so its minute turns over.
+        var clockTimer = ui.CreateTimer();
+        clockTimer.Interval = TimeSpan.FromSeconds(10);
+        clockTimer.Tick += (_, _) => { if (settings.Clock) Animate(); };
+        clockTimer.Start();
 
         // Window previews: watched a few times a second while the pointer is about.
         var previewTimer = ui.CreateTimer();
@@ -146,6 +153,7 @@ public sealed partial class DockWindow : Window
         view.Labels = settings.Labels;
         view.Indicator = settings.Indicator;
         view.Bounce = settings.Bounce;
+        view.Badges = settings.Badges;
         view.PetOn = settings.Pet;
         view.SetPetKind(settings.PetKind);
         Restyle();
@@ -154,13 +162,14 @@ public sealed partial class DockWindow : Window
             iconStyle = settings.IconStyle;
             ReloadIcons();
         }
-        screen = DisplayArea.Primary.OuterBounds;
+        screen = TargetScreen();
         scale = Native.GetDpiForWindow(hwnd) / 96.0;
         var depth = (int)Math.Ceiling(view.Thickness * scale);
         var rect = settings.Edge switch
         {
             DockEdge.Left => new RectInt32(screen.X, screen.Y, depth, screen.Height),
             DockEdge.Right => new RectInt32(screen.X + screen.Width - depth, screen.Y, depth, screen.Height),
+            DockEdge.Top => new RectInt32(screen.X, screen.Y, screen.Width, depth),
             _ => new RectInt32(screen.X, screen.Y + screen.Height - depth, screen.Width, depth),
         };
         AppWindow.MoveAndResize(rect);
@@ -170,8 +179,15 @@ public sealed partial class DockWindow : Window
         Animate();
     }
 
-    // Along the dock: across for the bottom edge, down for the sides.
-    private double Along(Point p) => settings.Edge == DockEdge.Bottom ? p.X : p.Y;
+    // The screen the dock sits on: the chosen display, or the primary one when none is chosen or it's gone.
+    private RectInt32 TargetScreen()
+    {
+        var all = DisplayArea.FindAll();
+        return settings.Display >= 0 && settings.Display < all.Count ? all[settings.Display].OuterBounds : DisplayArea.Primary.OuterBounds;
+    }
+
+    // Along the dock: across for the bottom and top edges, down for the sides.
+    private double Along(Point p) => settings.Edge is DockEdge.Bottom or DockEdge.Top ? p.X : p.Y;
 
     private void Point(PointerRoutedEventArgs e)
     {
@@ -215,6 +231,7 @@ public sealed partial class DockWindow : Window
             {
                 DockEdge.Left => c.X <= screen.X + 1,
                 DockEdge.Right => c.X >= screen.X + screen.Width - 2,
+                DockEdge.Top => c.Y <= screen.Y + 1,
                 _ => c.Y >= screen.Y + screen.Height - 2,
             })
         {
@@ -222,6 +239,13 @@ public sealed partial class DockWindow : Window
             Animate();
         }
         else if (view.Tucked < 1) Animate();
+    }
+
+    // A screen unplugged, added or resized (or the chosen one gone): the dock moves to where it now belongs.
+    private void WatchScreen()
+    {
+        var now = TargetScreen();
+        if (now.X != screen.X || now.Y != screen.Y || now.Width != screen.Width || now.Height != screen.Height) Apply();
     }
 
     // Out of the way while something fills the screen, and back when it doesn't.
@@ -300,10 +324,11 @@ public sealed partial class DockWindow : Window
             next.Add(items.FirstOrDefault(i => i.Key == "folder:" + folder)
                      ?? new DockItem { Kind = ItemKind.Folder, Key = "folder:" + folder, Folder = folder, Label = Path.GetFileName(folder.TrimEnd('\\')) is { Length: > 0 } n ? n : folder });
         if (settings.Trash) next.Add(trash);
+        if (settings.Clock) next.Add(clock);
 
         var changed = next.Count != items.Count || next.Where((item, i) => items[i] != item).Any();
         items = next;
-        foreach (var item in items.Where(i => i.Icon is null && i.Kind != ItemKind.Separator)) _ = LoadIconAsync(item);
+        foreach (var item in items.Where(i => i.Icon is null && i.Kind is not (ItemKind.Separator or ItemKind.Clock))) _ = LoadIconAsync(item);
         if (trash.Icon is not null && Shell.TrashFull != trashFull) { trashFull = Shell.TrashFull; _ = LoadIconAsync(trash); }
         if (changed)
         {
@@ -324,7 +349,7 @@ public sealed partial class DockWindow : Window
         var hovered = view.Hovered;
         if (hovered != hoverItem) { hoverItem = hovered; hoverSince = DateTimeOffset.Now; }
         var settled = previewFor is not null || DateTimeOffset.Now - hoverSince > TimeSpan.FromMilliseconds(550);
-        var wanted = settings.WindowPreviews && settings.Edge == DockEdge.Bottom && !dragging && !menuOpen && view.Tucked == 0
+        var wanted = settings.WindowPreviews && !dragging && !menuOpen && view.Tucked == 0
                      && hovered is { IsApp: true, Running: true, Recent: false } && settled;
         if (wanted && hovered != previewFor)
         {
@@ -341,9 +366,18 @@ public sealed partial class DockWindow : Window
     {
         preview ??= new PreviewWindow { Picked = w => { Shell.Activate([w]); HidePreview(); } };
         var at = AppWindow.Position;
-        var centre = at.X + (int)Math.Round(view.CentreOf(item) * scale);
-        var bottom = at.Y + (int)Math.Round((view.View.ActualHeight - view.AboveIcons) * scale);
-        preview.Show(item.Windows, centre, bottom, scale, Dark);
+        var size = AppWindow.Size;
+        // Along the dock to the icon's middle, and out from the screen's edge far enough to clear the magnified icons.
+        var a = view.CentreOf(item) * scale;
+        var c = view.AboveIcons * scale;
+        var (ax, ay) = settings.Edge switch
+        {
+            DockEdge.Top => (at.X + a, at.Y + c),
+            DockEdge.Left => (at.X + c, at.Y + a),
+            DockEdge.Right => (at.X + size.Width - c, at.Y + a),
+            _ => (at.X + a, at.Y + size.Height - c),
+        };
+        preview.Show(item.Windows, settings.Edge, (int)Math.Round(ax), (int)Math.Round(ay), scale, Dark);
         previewFor = item;
         view.Quiet = true;
         Animate();
@@ -405,6 +439,7 @@ public sealed partial class DockWindow : Window
     {
         DockEdge.Left => p.X,
         DockEdge.Right => view.View.ActualWidth - p.X,
+        DockEdge.Top => p.Y,
         _ => view.View.ActualHeight - p.Y,
     };
 
@@ -467,13 +502,22 @@ public sealed partial class DockWindow : Window
                 if (settings.DownloadsStack) ShowStack(point.Position, Shell.DownloadsFolder, "Downloads"); else Shell.OpenDownloads();
                 break;
             case ItemKind.Folder: ShowStack(point.Position, item.Folder!, item.Label); break;
+            case ItemKind.Clock: ShowCalendar(point.Position); break;
             default:
                 // As on the Mac: a running app comes to the front, with its most recent window; one that isn't opens.
-                if (item.Running && item.Active && settings.ClickMinimizes) Shell.Minimize(item.Windows);
+                if (item.Running && item.Active && settings.ClickMinimizes) Minimize(item);
                 else if (item.Running) Shell.Activate(item.Windows);
                 else if (item.Pin is { } pin && Shell.Launch(pin)) { item.LaunchedAt = DateTimeOffset.Now; view.Hop(); Animate(); }
                 break;
         }
+    }
+
+    // Sends the app's windows down, and dips its icon toward the bar as a cue.
+    private void Minimize(DockItem item)
+    {
+        Shell.Minimize(item.Windows);
+        item.MinimizedAt = DateTimeOffset.Now;
+        Animate();
     }
 
     private bool menuOpen;
@@ -522,7 +566,7 @@ public sealed partial class DockWindow : Window
             menu.Items.Add(options);
             menu.Items.Add(new MenuFlyoutSeparator());
             if (!item.Running && item.Pin is { } p) Add("Open", () => { if (Shell.Launch(p)) { item.LaunchedAt = DateTimeOffset.Now; Animate(); } });
-            if (item.Running) Add("Hide", () => Shell.Minimize(item.Windows));
+            if (item.Running) Add("Hide", () => Minimize(item));
             if (item.Running) Add("Quit", () => Shell.Close(item.Windows));
         }
         else if (item is { Kind: ItemKind.Trash })
@@ -545,6 +589,11 @@ public sealed partial class DockWindow : Window
         {
             Add("Open Start", Shell.OpenStart);
             Add("Hide the Start button", () => { settings.StartButton = false; Save(); });
+        }
+        else if (item is { Kind: ItemKind.Clock })
+        {
+            Add("Open Calendar", () => ShowCalendar(at));
+            Add("Hide the clock", () => { settings.Clock = false; Save(); });
         }
         else
         {
@@ -688,6 +737,18 @@ public sealed partial class DockWindow : Window
         open.Click += (_, _) => { flyout.Hide(); Native.Open(folder); };
         panel.Children.Add(open);
         flyout.Content = panel;
+        menuOpen = true;
+        flyout.Closed += (_, _) => { menuOpen = false; pointerAway = DateTimeOffset.Now; Animate(); };
+        flyout.ShowAt(root, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = at });
+    }
+
+    // The clock's calendar, in its own window above the dock: today's date and a month to look through.
+    private void ShowCalendar(Point at)
+    {
+        var panel = new StackPanel { Spacing = 10, Width = 300 };
+        panel.Children.Add(new TextBlock { Text = DateTime.Now.ToString("dddd, d MMMM yyyy"), FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        panel.Children.Add(new CalendarView { SelectionMode = CalendarViewSelectionMode.None, IsTodayHighlighted = true, HorizontalAlignment = HorizontalAlignment.Stretch });
+        var flyout = new Flyout { ShouldConstrainToRootBounds = false, Content = panel };
         menuOpen = true;
         flyout.Closed += (_, _) => { menuOpen = false; pointerAway = DateTimeOffset.Now; Animate(); };
         flyout.ShowAt(root, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = at });

@@ -29,11 +29,13 @@
 - **Click like a Mac:** an open app comes to the front, restored if minimized; one that isn't open starts with a bounce.
 - **Start, Downloads and the Recycle Bin:** Start at the head; Downloads and the bin at the end. Drop files on the bin to throw them away, or on an app to open them there.
 - **Window previews:** rest the pointer on an open app to see its windows, live; click one to bring it forward.
+- **Badges:** a red dot when an app flashes for your attention, with a count of its open windows.
 - **Any folder as a stack:** drop a folder on the dock's end, or right-click › **Add Folder to Dock**.
+- **A clock on the dock:** a 24-hour clock at the end, since the taskbar's is out of sight; click it for the calendar.
 - **A pet on your dock:** Beanotch's pixel friends sit on the bar, stroll along it and hop when an app opens.
 - **Mac tiles:** every app on a rounded square tinted from its own colours, or as Windows draws it.
 - **Your own icons:** right-click an app › Options › **Change Icon…** for any PNG, ICO or JPEG.
-- **Any edge:** bottom, left or right, with auto-hide. Icons shrink to fit when you keep more than the screen has room for.
+- **Any edge:** bottom, top, left or right, with auto-hide. Icons shrink to fit when you keep more than the screen has room for.
 - **Out of the way:** hides itself while a game, a video or a slideshow fills the screen.
 - **The taskbar steps aside:** Windows' taskbar hides itself while the dock runs, and comes back exactly as it was when you quit or uninstall.
 - **Updates itself:** new versions install on their own; the dock is back a few seconds later.
@@ -46,7 +48,7 @@ Right-click the dock › **Dock Settings…** (or open Beanotch Dock again from 
 |---|---|
 | **Appearance** | Icon size · Mac tiles or original icons · magnification and how much · position (bottom, left, right) · light, dark or follow Windows · how see-through the glass is · corners · spacing · distance from the edge · names on hover · a dot, a line or nothing under open apps |
 | **Behaviour** | Auto-hide and how long it waits · bounce when an app opens · open apps you haven't kept · click the app in front to minimize it · hide in full screen |
-| **Items** | Start button · Downloads · Recycle Bin · the divider · the order of your kept apps |
+| **Items** | Start button · Downloads · Recycle Bin · a 24-hour clock · the divider · the order of your kept apps |
 | **System** | Hide the Windows taskbar · open at sign-in · update automatically · reset to defaults |
 
 <p align="center">
@@ -70,7 +72,7 @@ To remove it, uninstall **Beanotch Dock** from Settings › Apps. Your taskbar g
 
 **How do I get my taskbar back?** Quit the dock from its menu, or uninstall it. Either way the taskbar is restored as it was.
 
-**Several screens?** The dock lives on your main screen for now.
+**Several screens?** The dock starts on your main screen; pick another under Dock Settings › **Screen**. It follows if that screen is unplugged.
 
 **Does it send anything anywhere?** No. Its only network call is to GitHub, to look for new versions.
 

@@ -22,6 +22,9 @@ public sealed class DockView
     private readonly Border bar = new();
     private readonly Border label = new() { Padding = new Thickness(10, 4, 10, 5), CornerRadius = new CornerRadius(7), IsHitTestVisible = false };
     private readonly TextBlock labelText = new() { FontSize = 12.5, FontWeight = FontWeights.Medium };
+    // The clock tile: its time, scaled to the tile (and so to magnification) by a Viewbox that also centres it.
+    private readonly TextBlock clockText = new() { FontSize = 24, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
+    private readonly Viewbox clockFace = new() { IsHitTestVisible = false, Stretch = Stretch.Uniform };
     private readonly Dictionary<DockItem, (FrameworkElement Face, Rectangle Mark)> faces = [];
     private List<DockItem> items = [];
     private double width, height;
@@ -55,13 +58,17 @@ public sealed class DockView
     public bool Quiet { get; set; }
     public DockIndicator Indicator { get; set; } = DockIndicator.Dot;
     public bool Bounce { get; set; } = true;
+    // A red dot when an app flashes for attention, with a count of its windows, on the icon's outer corner.
+    public bool Badges { get; set; } = true;
+    private readonly Dictionary<DockItem, Border> badges = [];
     // Where the pointer is along the dock, in the window's pixels; null when it's elsewhere.
     public double? Pointer { get; set; }
     public DockItem? Hovered { get; private set; }
     // 0 shown, 1 tucked past the screen's edge (auto-hide).
     public double Tucked { get; set; }
 
-    private bool Side => Edge != DockEdge.Bottom;
+    // The dock runs down the screen (Left/Right), rather than across it (Bottom/Top).
+    private bool Vertical => Edge is DockEdge.Left or DockEdge.Right;
     // The icon size in use: the chosen one, or smaller when that many icons wouldn't fit along the screen.
     private double fit = double.MaxValue;
     private double S => Math.Min(IconSize, fit);
@@ -69,10 +76,11 @@ public sealed class DockView
     public double Gap => Math.Round(S * Spacing);
     public double BarThickness => S + Pad * 2 + 4;
     // How deep the window has to be: the bar, magnified icons above it, and the label beyond them.
-    public double Thickness => Margin + BarThickness + IconSize * (Magnification - 1) + (Side ? 230 : 46);
+    public double Thickness => Margin + BarThickness + IconSize * (Magnification - 1) + (Vertical ? 230 : 46);
 
     public DockView()
     {
+        clockFace.Child = clockText;
         label.Child = labelText;
         label.Visibility = Visibility.Collapsed;
         bar.BorderThickness = new Thickness(1);
@@ -93,7 +101,7 @@ public sealed class DockView
         bar.CornerRadius = new CornerRadius(Radius);
         bar.Background = new LinearGradientBrush
         {
-            StartPoint = new Point(0, 0), EndPoint = Side ? new Point(1, 0) : new Point(0, 1),
+            StartPoint = new Point(0, 0), EndPoint = Vertical ? new Point(1, 0) : new Point(0, 1),
             GradientStops =
             {
                 new GradientStop { Color = dark ? Color.FromArgb((byte)(230 * alpha), 52, 52, 56) : Color.FromArgb((byte)(255 * alpha), 250, 250, 252), Offset = 0 },
@@ -105,6 +113,7 @@ public sealed class DockView
         label.BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(50, 255, 255, 255) : Color.FromArgb(30, 0, 0, 0));
         label.BorderThickness = new Thickness(1);
         labelText.Foreground = new SolidColorBrush(dark ? Colors.White : Color.FromArgb(255, 20, 20, 20));
+        clockText.Foreground = new SolidColorBrush(dark ? Colors.White : Color.FromArgb(255, 20, 20, 20));
         foreach (var (face, mark) in faces.Values)
         {
             mark.Fill = MarkBrush();
@@ -142,10 +151,16 @@ public sealed class DockView
             canvas.Children.Remove(face);
             canvas.Children.Remove(mark);
             faces.Remove(gone);
+            if (badges.Remove(gone, out var badge)) canvas.Children.Remove(badge);
         }
         foreach (var item in next.Where(i => !faces.ContainsKey(i)))
         {
-            FrameworkElement face = item.Kind == ItemKind.Separator ? new Rectangle { Fill = LineBrush() } : new Image { Stretch = Stretch.Uniform };
+            FrameworkElement face = item.Kind switch
+            {
+                ItemKind.Separator => new Rectangle { Fill = LineBrush() },
+                ItemKind.Clock => clockFace,
+                _ => new Image { Stretch = Stretch.Uniform },
+            };
             face.IsHitTestVisible = false;
             var mark = new Rectangle { Fill = MarkBrush(), IsHitTestVisible = false, Opacity = 0 };
             canvas.Children.Insert(canvas.Children.IndexOf(label), face);
@@ -167,10 +182,11 @@ public sealed class DockView
     {
         DockEdge.Left => new Rect(c, m, lc, lm),
         DockEdge.Right => new Rect(width - c - lc, m, lc, lm),
+        DockEdge.Top => new Rect(m, c, lm, lc),
         _ => new Rect(m, height - c - lc, lm, lc),
     };
 
-    private double Length => Side ? height : width;
+    private double Length => Vertical ? height : width;
 
     // One frame: eases each icon's size toward where the pointer wants it, lays the dock out, and returns the parts
     // that take clicks (the bar first, then anything sticking out beyond it) for the window's shape.
@@ -233,6 +249,13 @@ public sealed class DockView
                     if (t > 6 || item.Running) item.LaunchedAt = null;
                     else if (Bounce) bounce = Math.Abs(Math.Sin(t * Math.PI * 1.6)) * s * 0.45;
                 }
+                // Just minimized: a short dip toward the bar, as its window went down to the dock.
+                if (item.MinimizedAt is { } min)
+                {
+                    var t = (now - min).TotalSeconds;
+                    if (t > 0.35) item.MinimizedAt = null;
+                    else if (Bounce) bounce -= Math.Sin(t / 0.35 * Math.PI) * s * 0.22;
+                }
                 // Wanting attention: higher hops, a beat apart, until it's looked at or for half a minute.
                 if (item.AttentionAt is { } asked)
                 {
@@ -242,6 +265,7 @@ public sealed class DockView
                 }
                 var iconC = barC + Pad + 4 + bounce;
                 Put(face, At(m, iconC, w, w));
+                if (item.Kind == ItemKind.Clock) clockText.Text = now.LocalDateTime.ToString("HH:mm");
                 // Dragged off the dock, an icon fades: let go and it's taken out.
                 face.Opacity = item == Dragging && DragAway ? 0.35 : 1;
                 if (iconC + w > barC + BarThickness) shapes.Add(At(m, barC + BarThickness, w, iconC + w - barC - BarThickness));
@@ -258,6 +282,21 @@ public sealed class DockView
                     mark.RadiusX = mark.RadiusY = 2;
                 }
                 mark.Opacity = item.Running && Indicator != DockIndicator.None ? 1 : 0;
+                // The badge on the icon's outer corner: red while it asks for attention, a count when it has several
+                // windows, inset so it stays within the icon the window is clipped to.
+                if (item.IsApp && Badges && (item.AttentionAt is not null || item.Windows.Count > 1))
+                {
+                    var bs = Math.Max(14, w * 0.4);
+                    var badge = BadgeFor(item);
+                    var text = (TextBlock)badge.Child;
+                    text.Text = item.Windows.Count > 1 ? item.Windows.Count.ToString() : "";
+                    text.FontSize = bs * 0.58;
+                    badge.Background = new SolidColorBrush(item.AttentionAt is not null ? Color.FromArgb(255, 255, 59, 48) : Color.FromArgb(255, 110, 110, 118));
+                    Put(badge, At(m + w - bs, iconC + w - bs, bs, bs));
+                    badge.CornerRadius = new CornerRadius(bs / 2);
+                    badge.Visibility = Visibility.Visible;
+                }
+                else if (badges.TryGetValue(item, out var badge)) badge.Visibility = Visibility.Collapsed;
                 if (Pointer is double p && p >= m - Gap / 2 && p < m + w + Gap / 2) Hovered = item;
             }
             item.X = m;
@@ -274,9 +313,9 @@ public sealed class DockView
             var w = Size(hovered, hovered.Scale);
             var beyond = barC + Pad + 4 + w + 10;
             // Along the dock, the label is as long as it is wide (bottom) or tall (sides).
-            var along = Side ? size.Height : size.Width;
+            var along = Vertical ? size.Height : size.Width;
             var lm = Math.Clamp(hovered.X + w / 2 - along / 2, 4, Math.Max(4, Length - along - 4));
-            var rect = At(lm, beyond, along, Side ? size.Width : size.Height);
+            var rect = At(lm, beyond, along, Vertical ? size.Width : size.Height);
             Canvas.SetLeft(label, rect.X);
             Canvas.SetTop(label, rect.Y);
             shapes.Add(rect);
@@ -286,6 +325,21 @@ public sealed class DockView
             label.Visibility = Visibility.Collapsed;
         }
         return shapes;
+    }
+
+    // The badge element for an app, made on first need and kept above its icon.
+    private Border BadgeFor(DockItem item)
+    {
+        if (badges.TryGetValue(item, out var badge)) return badge;
+        var text = new TextBlock
+        {
+            FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        badge = new Border { Child = text, IsHitTestVisible = false };
+        badges[item] = badge;
+        canvas.Children.Insert(canvas.Children.IndexOf(label), badge);
+        return badge;
     }
 
     public void SetPetKind(string kind)
@@ -358,7 +412,7 @@ public sealed class DockView
     }
 
     // Whether anything is still moving, so the window can stop drawing frames when the dock is at rest.
-    public bool Settled => items.All(i => i.LaunchedAt is null && i.AttentionAt is null && (Pointer is not null || i.Scale == 1));
+    public bool Settled => items.All(i => i.LaunchedAt is null && i.AttentionAt is null && i.MinimizedAt is null && (Pointer is not null || i.Scale == 1));
 
     // The icon being dragged to a new place, and whether it's been pulled off the dock.
     public DockItem? Dragging { get; set; }

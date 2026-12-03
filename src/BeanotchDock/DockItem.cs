@@ -2,7 +2,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace BeanotchDock;
 
-public enum ItemKind { App, Separator, Downloads, Trash, Start, Folder }
+public enum ItemKind { App, Separator, Downloads, Trash, Start, Folder, Clock }
 
 // One thing in the dock: the Start button, an app (kept, running, or both), the line before the stacks, Downloads or
 // another folder kept as a stack, or the Recycle Bin.
@@ -24,6 +24,8 @@ public sealed class DockItem
     public DateTimeOffset? LaunchedAt { get; set; }
     // Asking for attention (a window flashing on the taskbar): it bounces, as on the Mac, until you look.
     public DateTimeOffset? AttentionAt { get; set; }
+    // Just minimized: the icon dips toward the bar for a moment, a cue that its window went down to the dock.
+    public DateTimeOffset? MinimizedAt { get; set; }
     // One of the apps used lately, shown after the kept and open ones.
     public bool Recent { get; set; }
     // Where it sits along the dock, eased toward its target each frame.
