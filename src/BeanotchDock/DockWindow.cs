@@ -161,6 +161,7 @@ public sealed partial class DockWindow : Window
         {
             DockEdge.Left => new RectInt32(screen.X, screen.Y, depth, screen.Height),
             DockEdge.Right => new RectInt32(screen.X + screen.Width - depth, screen.Y, depth, screen.Height),
+            DockEdge.Top => new RectInt32(screen.X, screen.Y, screen.Width, depth),
             _ => new RectInt32(screen.X, screen.Y + screen.Height - depth, screen.Width, depth),
         };
         AppWindow.MoveAndResize(rect);
@@ -170,8 +171,8 @@ public sealed partial class DockWindow : Window
         Animate();
     }
 
-    // Along the dock: across for the bottom edge, down for the sides.
-    private double Along(Point p) => settings.Edge == DockEdge.Bottom ? p.X : p.Y;
+    // Along the dock: across for the bottom and top edges, down for the sides.
+    private double Along(Point p) => settings.Edge is DockEdge.Bottom or DockEdge.Top ? p.X : p.Y;
 
     private void Point(PointerRoutedEventArgs e)
     {
@@ -215,6 +216,7 @@ public sealed partial class DockWindow : Window
             {
                 DockEdge.Left => c.X <= screen.X + 1,
                 DockEdge.Right => c.X >= screen.X + screen.Width - 2,
+                DockEdge.Top => c.Y <= screen.Y + 1,
                 _ => c.Y >= screen.Y + screen.Height - 2,
             })
         {
@@ -405,6 +407,7 @@ public sealed partial class DockWindow : Window
     {
         DockEdge.Left => p.X,
         DockEdge.Right => view.View.ActualWidth - p.X,
+        DockEdge.Top => p.Y,
         _ => view.View.ActualHeight - p.Y,
     };
 

@@ -61,7 +61,8 @@ public sealed class DockView
     // 0 shown, 1 tucked past the screen's edge (auto-hide).
     public double Tucked { get; set; }
 
-    private bool Side => Edge != DockEdge.Bottom;
+    // The dock runs down the screen (Left/Right), rather than across it (Bottom/Top).
+    private bool Vertical => Edge is DockEdge.Left or DockEdge.Right;
     // The icon size in use: the chosen one, or smaller when that many icons wouldn't fit along the screen.
     private double fit = double.MaxValue;
     private double S => Math.Min(IconSize, fit);
@@ -69,7 +70,7 @@ public sealed class DockView
     public double Gap => Math.Round(S * Spacing);
     public double BarThickness => S + Pad * 2 + 4;
     // How deep the window has to be: the bar, magnified icons above it, and the label beyond them.
-    public double Thickness => Margin + BarThickness + IconSize * (Magnification - 1) + (Side ? 230 : 46);
+    public double Thickness => Margin + BarThickness + IconSize * (Magnification - 1) + (Vertical ? 230 : 46);
 
     public DockView()
     {
@@ -93,7 +94,7 @@ public sealed class DockView
         bar.CornerRadius = new CornerRadius(Radius);
         bar.Background = new LinearGradientBrush
         {
-            StartPoint = new Point(0, 0), EndPoint = Side ? new Point(1, 0) : new Point(0, 1),
+            StartPoint = new Point(0, 0), EndPoint = Vertical ? new Point(1, 0) : new Point(0, 1),
             GradientStops =
             {
                 new GradientStop { Color = dark ? Color.FromArgb((byte)(230 * alpha), 52, 52, 56) : Color.FromArgb((byte)(255 * alpha), 250, 250, 252), Offset = 0 },
@@ -167,10 +168,11 @@ public sealed class DockView
     {
         DockEdge.Left => new Rect(c, m, lc, lm),
         DockEdge.Right => new Rect(width - c - lc, m, lc, lm),
+        DockEdge.Top => new Rect(m, c, lm, lc),
         _ => new Rect(m, height - c - lc, lm, lc),
     };
 
-    private double Length => Side ? height : width;
+    private double Length => Vertical ? height : width;
 
     // One frame: eases each icon's size toward where the pointer wants it, lays the dock out, and returns the parts
     // that take clicks (the bar first, then anything sticking out beyond it) for the window's shape.
@@ -274,9 +276,9 @@ public sealed class DockView
             var w = Size(hovered, hovered.Scale);
             var beyond = barC + Pad + 4 + w + 10;
             // Along the dock, the label is as long as it is wide (bottom) or tall (sides).
-            var along = Side ? size.Height : size.Width;
+            var along = Vertical ? size.Height : size.Width;
             var lm = Math.Clamp(hovered.X + w / 2 - along / 2, 4, Math.Max(4, Length - along - 4));
-            var rect = At(lm, beyond, along, Side ? size.Width : size.Height);
+            var rect = At(lm, beyond, along, Vertical ? size.Width : size.Height);
             Canvas.SetLeft(label, rect.X);
             Canvas.SetTop(label, rect.Y);
             shapes.Add(rect);

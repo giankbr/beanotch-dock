@@ -11,7 +11,7 @@ public sealed class Pin
     public string? Aumid { get; set; }
 }
 
-public enum DockEdge { Bottom, Left, Right }
+public enum DockEdge { Bottom, Top, Left, Right }
 public enum DockTheme { Auto, Light, Dark }
 public enum DockIndicator { Dot, Line, None }
 public enum DockIconStyle { Original, Tiles }

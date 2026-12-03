@@ -33,7 +33,7 @@
 - **A pet on your dock:** Beanotch's pixel friends sit on the bar, stroll along it and hop when an app opens.
 - **Mac tiles:** every app on a rounded square tinted from its own colours, or as Windows draws it.
 - **Your own icons:** right-click an app › Options › **Change Icon…** for any PNG, ICO or JPEG.
-- **Any edge:** bottom, left or right, with auto-hide. Icons shrink to fit when you keep more than the screen has room for.
+- **Any edge:** bottom, top, left or right, with auto-hide. Icons shrink to fit when you keep more than the screen has room for.
 - **Out of the way:** hides itself while a game, a video or a slideshow fills the screen.
 - **The taskbar steps aside:** Windows' taskbar hides itself while the dock runs, and comes back exactly as it was when you quit or uninstall.
 - **Updates itself:** new versions install on their own; the dock is back a few seconds later.
