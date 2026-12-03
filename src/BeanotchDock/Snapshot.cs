@@ -49,6 +49,14 @@ public sealed partial class DockWindow
             await Task.Delay(2500);
             await File.WriteAllTextAsync(Path.Combine(dir, "items.txt"), string.Join(Environment.NewLine,
                 items.Select(i => $"{i.Kind} | {i.Label} | {i.Key} | running={i.Running} | icon={i.Icon is not null}")));
+            // Prove the jump list read path round-trips: seed real files into our own list, read them back. A clean
+            // runner has no app history, so this is the only way to photograph the feature working on Windows.
+            var seed = new[] { @"C:\Windows\System32\drivers\etc\hosts", @"C:\Windows\win.ini", @"C:\Windows\notepad.exe" }
+                .Where(File.Exists).ToList();
+            var jump = Services.JumpList.SelfTest(seed);
+            await File.WriteAllTextAsync(Path.Combine(dir, "jumplist.txt"),
+                $"seeded {seed.Count} file(s), read back {jump.Count}" + Environment.NewLine
+                + string.Join(Environment.NewLine, jump.Select(j => $"{j.Label} | {j.Path}")));
             await Pose("rest");
             await Render(dir, "dock-rest");
             // The pet on the bar.
