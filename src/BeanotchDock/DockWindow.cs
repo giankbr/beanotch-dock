@@ -505,11 +505,19 @@ public sealed partial class DockWindow : Window
             case ItemKind.Clock: ShowCalendar(point.Position); break;
             default:
                 // As on the Mac: a running app comes to the front, with its most recent window; one that isn't opens.
-                if (item.Running && item.Active && settings.ClickMinimizes) Shell.Minimize(item.Windows);
+                if (item.Running && item.Active && settings.ClickMinimizes) Minimize(item);
                 else if (item.Running) Shell.Activate(item.Windows);
                 else if (item.Pin is { } pin && Shell.Launch(pin)) { item.LaunchedAt = DateTimeOffset.Now; view.Hop(); Animate(); }
                 break;
         }
+    }
+
+    // Sends the app's windows down, and dips its icon toward the bar as a cue.
+    private void Minimize(DockItem item)
+    {
+        Shell.Minimize(item.Windows);
+        item.MinimizedAt = DateTimeOffset.Now;
+        Animate();
     }
 
     private bool menuOpen;
@@ -558,7 +566,7 @@ public sealed partial class DockWindow : Window
             menu.Items.Add(options);
             menu.Items.Add(new MenuFlyoutSeparator());
             if (!item.Running && item.Pin is { } p) Add("Open", () => { if (Shell.Launch(p)) { item.LaunchedAt = DateTimeOffset.Now; Animate(); } });
-            if (item.Running) Add("Hide", () => Shell.Minimize(item.Windows));
+            if (item.Running) Add("Hide", () => Minimize(item));
             if (item.Running) Add("Quit", () => Shell.Close(item.Windows));
         }
         else if (item is { Kind: ItemKind.Trash })

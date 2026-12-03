@@ -24,6 +24,8 @@ public sealed class DockItem
     public DateTimeOffset? LaunchedAt { get; set; }
     // Asking for attention (a window flashing on the taskbar): it bounces, as on the Mac, until you look.
     public DateTimeOffset? AttentionAt { get; set; }
+    // Just minimized: the icon dips toward the bar for a moment, a cue that its window went down to the dock.
+    public DateTimeOffset? MinimizedAt { get; set; }
     // One of the apps used lately, shown after the kept and open ones.
     public bool Recent { get; set; }
     // Where it sits along the dock, eased toward its target each frame.

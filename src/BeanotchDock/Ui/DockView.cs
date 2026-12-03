@@ -249,6 +249,13 @@ public sealed class DockView
                     if (t > 6 || item.Running) item.LaunchedAt = null;
                     else if (Bounce) bounce = Math.Abs(Math.Sin(t * Math.PI * 1.6)) * s * 0.45;
                 }
+                // Just minimized: a short dip toward the bar, as its window went down to the dock.
+                if (item.MinimizedAt is { } min)
+                {
+                    var t = (now - min).TotalSeconds;
+                    if (t > 0.35) item.MinimizedAt = null;
+                    else if (Bounce) bounce -= Math.Sin(t / 0.35 * Math.PI) * s * 0.22;
+                }
                 // Wanting attention: higher hops, a beat apart, until it's looked at or for half a minute.
                 if (item.AttentionAt is { } asked)
                 {
@@ -405,7 +412,7 @@ public sealed class DockView
     }
 
     // Whether anything is still moving, so the window can stop drawing frames when the dock is at rest.
-    public bool Settled => items.All(i => i.LaunchedAt is null && i.AttentionAt is null && (Pointer is not null || i.Scale == 1));
+    public bool Settled => items.All(i => i.LaunchedAt is null && i.AttentionAt is null && i.MinimizedAt is null && (Pointer is not null || i.Scale == 1));
 
     // The icon being dragged to a new place, and whether it's been pulled off the dock.
     public DockItem? Dragging { get; set; }
