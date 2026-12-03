@@ -39,6 +39,7 @@ public sealed partial class DockWindow : Window
     private readonly DockItem downloads = new() { Kind = ItemKind.Downloads, Key = "downloads", Label = "Downloads" };
     private readonly DockItem trash = new() { Kind = ItemKind.Trash, Key = "trash", Label = "Recycle Bin" };
     private readonly DockItem start = new() { Kind = ItemKind.Start, Key = "start", Label = "Start" };
+    private readonly DockItem clock = new() { Kind = ItemKind.Clock, Key = "clock", Label = "Clock" };
     private bool hiddenForFullscreen;
     private bool animating;
     private double scale = 1;
@@ -108,6 +109,12 @@ public sealed partial class DockWindow : Window
         petTimer.Interval = TimeSpan.FromSeconds(23);
         petTimer.Tick += (_, _) => { if (Random.Shared.Next(3) > 0) view.Walk(); };
         petTimer.Start();
+
+        // The clock on the dock, nudged to redraw every few seconds so its minute turns over.
+        var clockTimer = ui.CreateTimer();
+        clockTimer.Interval = TimeSpan.FromSeconds(10);
+        clockTimer.Tick += (_, _) => { if (settings.Clock) Animate(); };
+        clockTimer.Start();
 
         // Window previews: watched a few times a second while the pointer is about.
         var previewTimer = ui.CreateTimer();
@@ -316,10 +323,11 @@ public sealed partial class DockWindow : Window
             next.Add(items.FirstOrDefault(i => i.Key == "folder:" + folder)
                      ?? new DockItem { Kind = ItemKind.Folder, Key = "folder:" + folder, Folder = folder, Label = Path.GetFileName(folder.TrimEnd('\\')) is { Length: > 0 } n ? n : folder });
         if (settings.Trash) next.Add(trash);
+        if (settings.Clock) next.Add(clock);
 
         var changed = next.Count != items.Count || next.Where((item, i) => items[i] != item).Any();
         items = next;
-        foreach (var item in items.Where(i => i.Icon is null && i.Kind != ItemKind.Separator)) _ = LoadIconAsync(item);
+        foreach (var item in items.Where(i => i.Icon is null && i.Kind is not (ItemKind.Separator or ItemKind.Clock))) _ = LoadIconAsync(item);
         if (trash.Icon is not null && Shell.TrashFull != trashFull) { trashFull = Shell.TrashFull; _ = LoadIconAsync(trash); }
         if (changed)
         {
@@ -493,6 +501,7 @@ public sealed partial class DockWindow : Window
                 if (settings.DownloadsStack) ShowStack(point.Position, Shell.DownloadsFolder, "Downloads"); else Shell.OpenDownloads();
                 break;
             case ItemKind.Folder: ShowStack(point.Position, item.Folder!, item.Label); break;
+            case ItemKind.Clock: ShowCalendar(point.Position); break;
             default:
                 // As on the Mac: a running app comes to the front, with its most recent window; one that isn't opens.
                 if (item.Running && item.Active && settings.ClickMinimizes) Shell.Minimize(item.Windows);
@@ -571,6 +580,11 @@ public sealed partial class DockWindow : Window
         {
             Add("Open Start", Shell.OpenStart);
             Add("Hide the Start button", () => { settings.StartButton = false; Save(); });
+        }
+        else if (item is { Kind: ItemKind.Clock })
+        {
+            Add("Open Calendar", () => ShowCalendar(at));
+            Add("Hide the clock", () => { settings.Clock = false; Save(); });
         }
         else
         {
@@ -714,6 +728,18 @@ public sealed partial class DockWindow : Window
         open.Click += (_, _) => { flyout.Hide(); Native.Open(folder); };
         panel.Children.Add(open);
         flyout.Content = panel;
+        menuOpen = true;
+        flyout.Closed += (_, _) => { menuOpen = false; pointerAway = DateTimeOffset.Now; Animate(); };
+        flyout.ShowAt(root, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = at });
+    }
+
+    // The clock's calendar, in its own window above the dock: today's date and a month to look through.
+    private void ShowCalendar(Point at)
+    {
+        var panel = new StackPanel { Spacing = 10, Width = 300 };
+        panel.Children.Add(new TextBlock { Text = DateTime.Now.ToString("dddd, d MMMM yyyy"), FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        panel.Children.Add(new CalendarView { SelectionMode = CalendarViewSelectionMode.None, IsTodayHighlighted = true, HorizontalAlignment = HorizontalAlignment.Stretch });
+        var flyout = new Flyout { ShouldConstrainToRootBounds = false, Content = panel };
         menuOpen = true;
         flyout.Closed += (_, _) => { menuOpen = false; pointerAway = DateTimeOffset.Now; Animate(); };
         flyout.ShowAt(root, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = at });

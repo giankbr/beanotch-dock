@@ -30,6 +30,7 @@
 - **Start, Downloads and the Recycle Bin:** Start at the head; Downloads and the bin at the end. Drop files on the bin to throw them away, or on an app to open them there.
 - **Window previews:** rest the pointer on an open app to see its windows, live; click one to bring it forward.
 - **Any folder as a stack:** drop a folder on the dock's end, or right-click › **Add Folder to Dock**.
+- **A clock on the dock:** a 24-hour clock at the end, since the taskbar's is out of sight; click it for the calendar.
 - **A pet on your dock:** Beanotch's pixel friends sit on the bar, stroll along it and hop when an app opens.
 - **Mac tiles:** every app on a rounded square tinted from its own colours, or as Windows draws it.
 - **Your own icons:** right-click an app › Options › **Change Icon…** for any PNG, ICO or JPEG.
@@ -46,7 +47,7 @@ Right-click the dock › **Dock Settings…** (or open Beanotch Dock again from 
 |---|---|
 | **Appearance** | Icon size · Mac tiles or original icons · magnification and how much · position (bottom, left, right) · light, dark or follow Windows · how see-through the glass is · corners · spacing · distance from the edge · names on hover · a dot, a line or nothing under open apps |
 | **Behaviour** | Auto-hide and how long it waits · bounce when an app opens · open apps you haven't kept · click the app in front to minimize it · hide in full screen |
-| **Items** | Start button · Downloads · Recycle Bin · the divider · the order of your kept apps |
+| **Items** | Start button · Downloads · Recycle Bin · a 24-hour clock · the divider · the order of your kept apps |
 | **System** | Hide the Windows taskbar · open at sign-in · update automatically · reset to defaults |
 
 <p align="center">

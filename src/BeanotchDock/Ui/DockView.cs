@@ -22,6 +22,9 @@ public sealed class DockView
     private readonly Border bar = new();
     private readonly Border label = new() { Padding = new Thickness(10, 4, 10, 5), CornerRadius = new CornerRadius(7), IsHitTestVisible = false };
     private readonly TextBlock labelText = new() { FontSize = 12.5, FontWeight = FontWeights.Medium };
+    // The clock tile: its time, scaled to the tile (and so to magnification) by a Viewbox that also centres it.
+    private readonly TextBlock clockText = new() { FontSize = 24, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
+    private readonly Viewbox clockFace = new() { IsHitTestVisible = false, Stretch = Stretch.Uniform };
     private readonly Dictionary<DockItem, (FrameworkElement Face, Rectangle Mark)> faces = [];
     private List<DockItem> items = [];
     private double width, height;
@@ -74,6 +77,7 @@ public sealed class DockView
 
     public DockView()
     {
+        clockFace.Child = clockText;
         label.Child = labelText;
         label.Visibility = Visibility.Collapsed;
         bar.BorderThickness = new Thickness(1);
@@ -106,6 +110,7 @@ public sealed class DockView
         label.BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(50, 255, 255, 255) : Color.FromArgb(30, 0, 0, 0));
         label.BorderThickness = new Thickness(1);
         labelText.Foreground = new SolidColorBrush(dark ? Colors.White : Color.FromArgb(255, 20, 20, 20));
+        clockText.Foreground = new SolidColorBrush(dark ? Colors.White : Color.FromArgb(255, 20, 20, 20));
         foreach (var (face, mark) in faces.Values)
         {
             mark.Fill = MarkBrush();
@@ -146,7 +151,12 @@ public sealed class DockView
         }
         foreach (var item in next.Where(i => !faces.ContainsKey(i)))
         {
-            FrameworkElement face = item.Kind == ItemKind.Separator ? new Rectangle { Fill = LineBrush() } : new Image { Stretch = Stretch.Uniform };
+            FrameworkElement face = item.Kind switch
+            {
+                ItemKind.Separator => new Rectangle { Fill = LineBrush() },
+                ItemKind.Clock => clockFace,
+                _ => new Image { Stretch = Stretch.Uniform },
+            };
             face.IsHitTestVisible = false;
             var mark = new Rectangle { Fill = MarkBrush(), IsHitTestVisible = false, Opacity = 0 };
             canvas.Children.Insert(canvas.Children.IndexOf(label), face);
@@ -244,6 +254,7 @@ public sealed class DockView
                 }
                 var iconC = barC + Pad + 4 + bounce;
                 Put(face, At(m, iconC, w, w));
+                if (item.Kind == ItemKind.Clock) clockText.Text = now.LocalDateTime.ToString("HH:mm");
                 // Dragged off the dock, an icon fades: let go and it's taken out.
                 face.Opacity = item == Dragging && DragAway ? 0.35 : 1;
                 if (iconC + w > barC + BarThickness) shapes.Add(At(m, barC + BarThickness, w, iconC + w - barC - BarThickness));

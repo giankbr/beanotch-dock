@@ -107,6 +107,7 @@ public sealed partial class SettingsWindow : Window
             Row("Folders", settings.Folders.Count == 0 ? "Drop a folder on the dock's end, or right-click the dock › Add Folder"
                                                        : string.Join(", ", settings.Folders.Select(f => Path.GetFileName(f.TrimEnd('\\')))), null),
             Row("Recycle Bin", "At the very end; drop files on it to throw them away", Toggle(settings.Trash, v => settings.Trash = v)),
+            Row("Clock", "A 24-hour clock at the end, since the taskbar's is hidden; click it for the calendar", Toggle(settings.Clock, v => settings.Clock = v)),
             Row("Divider", "The line before Downloads and the Recycle Bin", Toggle(settings.Separator, v => settings.Separator = v)));
         Pins();
 

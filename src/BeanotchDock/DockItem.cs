@@ -2,7 +2,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace BeanotchDock;
 
-public enum ItemKind { App, Separator, Downloads, Trash, Start, Folder }
+public enum ItemKind { App, Separator, Downloads, Trash, Start, Folder, Clock }
 
 // One thing in the dock: the Start button, an app (kept, running, or both), the line before the stacks, Downloads or
 // another folder kept as a stack, or the Recycle Bin.

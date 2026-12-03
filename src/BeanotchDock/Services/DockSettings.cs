@@ -66,6 +66,8 @@ public sealed class DockSettings
     public bool ShowRecent { get; set; } = true;
     public List<Pin> Recent { get; set; } = [];
     public bool Trash { get; set; } = true;
+    // A 24-hour clock at the end of the dock, since the taskbar's clock is out of sight; click it for the calendar.
+    public bool Clock { get; set; }
     // Folders kept in the dock as stacks, after Downloads, as on the Mac.
     public List<string> Folders { get; set; } = [];
     // A pixel friend on top of the dock, as in Beanotch's notch: bean, cat, frog, ghost, dog, panda, bunny or robot.
@@ -93,8 +95,8 @@ public sealed class DockSettings
             (d.IconSize, d.Magnify, d.Magnification, d.Edge, d.Display, d.Theme, d.Opacity, d.Roundness, d.Spacing, d.Margin, d.Labels, d.Indicator, d.IconStyle);
         (AutoHide, HideDelay, Bounce, ShowRunning, ClickMinimizes, HideInFullscreen) =
             (d.AutoHide, d.HideDelay, d.Bounce, d.ShowRunning, d.ClickMinimizes, d.HideInFullscreen);
-        (StartButton, Downloads, Trash, Separator, DownloadsStack, ShowRecent) =
-            (d.StartButton, d.Downloads, d.Trash, d.Separator, d.DownloadsStack, d.ShowRecent);
+        (StartButton, Downloads, Trash, Clock, Separator, DownloadsStack, ShowRecent) =
+            (d.StartButton, d.Downloads, d.Trash, d.Clock, d.Separator, d.DownloadsStack, d.ShowRecent);
     }
 
     public static string Folder => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BeanotchDock");
