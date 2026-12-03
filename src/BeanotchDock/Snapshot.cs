@@ -53,10 +53,8 @@ public sealed partial class DockWindow
             // runner has no app history, so this is the only way to photograph the feature working on Windows.
             var seed = new[] { @"C:\Windows\System32\drivers\etc\hosts", @"C:\Windows\win.ini", @"C:\Windows\notepad.exe" }
                 .Where(File.Exists).ToList();
-            var jump = Services.JumpList.SelfTest(seed);
-            await File.WriteAllTextAsync(Path.Combine(dir, "jumplist.txt"),
-                $"seeded {seed.Count} file(s), read back {jump.Count}" + Environment.NewLine
-                + string.Join(Environment.NewLine, jump.Select(j => $"{j.Label} | {j.Path}")));
+            var probe = new[] { "Microsoft.Windows.Explorer", "MSEdge", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App" };
+            await File.WriteAllTextAsync(Path.Combine(dir, "jumplist.txt"), Services.JumpList.Diagnose(seed, probe));
             await Pose("rest");
             await Render(dir, "dock-rest");
             // The pet on the bar.

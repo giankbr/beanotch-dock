@@ -85,19 +85,61 @@ static partial class JumpList
     private static partial int SetCurrentProcessExplicitAppUserModelID(string appID);
 
     // CI only: a fresh runner has no jump list history, so seed the process's own list with real files and read it back,
-    // proving the IApplicationDocumentLists path works end to end on real Windows. The shell writes the list
-    // asynchronously, so give it a moment.
-    public static List<JumpEntry> SelfTest(IReadOnlyCollection<string> files)
+    // proving the IApplicationDocumentLists path works end to end on real Windows. Reports each COM step's HRESULT and
+    // raw counts, so an empty result tells apart "no data" from "call failed" — and probes a few system apps that may
+    // already have history. The shell writes the list asynchronously, so give it a moment.
+    public static string Diagnose(IReadOnlyCollection<string> seedFiles, IReadOnlyCollection<string> probeAumids)
     {
+        var log = new System.Text.StringBuilder();
         const string id = "Beanotch.Dock.SnapTest";
-        SetCurrentProcessExplicitAppUserModelID(id);
-        foreach (var file in files) AddToRecentDocs(3, file);
-        for (var tries = 0; tries < 15; tries++)
+        var set = SetCurrentProcessExplicitAppUserModelID(id);
+        log.AppendLine($"SetCurrentProcessExplicitAppUserModelID({id}) -> 0x{set:X8}");
+        foreach (var file in seedFiles) { AddToRecentDocs(3, file); log.AppendLine($"SHAddToRecentDocs: {file}"); }
+        System.Threading.Thread.Sleep(2000);
+
+        foreach (var aumid in new[] { id }.Concat(probeAumids))
         {
-            if (Recent(id, 10) is { Count: > 0 } got) return got;
-            System.Threading.Thread.Sleep(200);
+            log.AppendLine();
+            log.AppendLine($"# {aumid}");
+            foreach (var (name, type) in new[] { ("recent", 0u), ("frequent", 1u) })
+            {
+                var co = CoCreateInstance(ApplicationDocumentLists, 0, 1, typeof(IApplicationDocumentLists).GUID, out var p);
+                if (co != 0 || p == 0) { log.AppendLine($"  {name}: CoCreateInstance -> 0x{co:X8}"); continue; }
+                try
+                {
+                    var lists = (IApplicationDocumentLists)Wrappers.GetOrCreateObjectForComInstance(p, CreateObjectFlags.UniqueInstance);
+                    lists.SetAppID(aumid);
+                    nint arr;
+                    try { arr = lists.GetList(type, 20, IID_IObjectArray); }
+                    catch (COMException e) { log.AppendLine($"  {name}: GetList threw 0x{e.HResult:X8}"); continue; }
+                    if (arr == 0) { log.AppendLine($"  {name}: GetList -> null"); continue; }
+                    try
+                    {
+                        var array = (IObjectArray)Wrappers.GetOrCreateObjectForComInstance(arr, CreateObjectFlags.UniqueInstance);
+                        var count = array.GetCount();
+                        log.AppendLine($"  {name}: GetCount = {count}");
+                        for (uint i = 0; i < count; i++)
+                        {
+                            try
+                            {
+                                var ip = array.GetAt(i, IID_IShellItem);
+                                try
+                                {
+                                    var item = (IShellItem)Wrappers.GetOrCreateObjectForComInstance(ip, CreateObjectFlags.UniqueInstance);
+                                    log.AppendLine($"    [{i}] {item.GetDisplayName(NORMALDISPLAY)} | {item.GetDisplayName(FILESYSPATH)}");
+                                }
+                                finally { Marshal.Release(ip); }
+                            }
+                            catch (COMException e) { log.AppendLine($"    [{i}] not an IShellItem (0x{e.HResult:X8})"); }
+                        }
+                    }
+                    finally { Marshal.Release(arr); }
+                }
+                catch (COMException e) { log.AppendLine($"  {name}: threw 0x{e.HResult:X8}"); }
+                finally { Marshal.Release(p); }
+            }
         }
-        return [];
+        return log.ToString();
     }
 
     [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
