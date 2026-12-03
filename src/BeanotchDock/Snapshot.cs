@@ -130,6 +130,32 @@ public sealed partial class DockWindow
             view.Pointer = items.Count > 2 ? items[2].X + 20 : null;
             Animate();
             await Pose("left");
+            // An open app's windows beside the dock, down the left edge.
+            if (items.FirstOrDefault(i => i is { IsApp: true, Running: true, Recent: false }) is { } beside)
+            {
+                view.Pointer = beside.X + 20;
+                Animate();
+                await Task.Delay(800);
+                ShowPreview(beside);
+            }
+            await Pose("leftpreview");
+            HidePreview();
+            // Along the top, with the clock at its end, an app asking for attention, and its windows below it.
+            settings.Edge = DockEdge.Top;
+            settings.Indicator = DockIndicator.Dot;
+            settings.Clock = true;
+            Apply();
+            await Task.Delay(1200);
+            if (items.FirstOrDefault(i => i is { IsApp: true, Running: true, Recent: false }) is { } asking)
+            {
+                asking.AttentionAt = DateTimeOffset.Now;
+                view.Pointer = asking.X + 20;
+                Animate();
+                await Task.Delay(800);
+                ShowPreview(asking);
+            }
+            await Pose("top");
+            HidePreview();
         }
         catch (Exception e) { App.Log(e); }
         Quit();
