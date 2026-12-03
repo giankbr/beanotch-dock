@@ -548,6 +548,17 @@ public sealed partial class DockWindow : Window
                 foreach (var w in item.Windows.Take(8)) Add(Native.Title(w) is { Length: > 0 } t ? t : item.Label, () => Shell.Activate([w]));
                 menu.Items.Add(new MenuFlyoutSeparator());
             }
+            // The app's own jump list: the recent documents Windows keeps for it, newest first.
+            if ((item.Source?.Aumid ?? item.Pin?.Aumid) is { Length: > 0 } aumid
+                && JumpList.Recent(aumid, 7) is { Count: > 0 } recent)
+            {
+                foreach (var doc in recent)
+                {
+                    var open = doc; // open it the way its taskbar jump list would: in its default app
+                    Add(open.Label, () => Native.Open(open.Path));
+                }
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
             // Options, as on the Mac: keep it, open it at sign-in, find it.
             var options = new MenuFlyoutSubItem { Text = "Options" };
             void Option(string text, Action act, bool? isChecked = null)
