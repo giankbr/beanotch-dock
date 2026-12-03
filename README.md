@@ -70,7 +70,7 @@ To remove it, uninstall **Beanotch Dock** from Settings › Apps. Your taskbar g
 
 **How do I get my taskbar back?** Quit the dock from its menu, or uninstall it. Either way the taskbar is restored as it was.
 
-**Several screens?** The dock lives on your main screen for now.
+**Several screens?** The dock starts on your main screen; pick another under Dock Settings › **Screen**. It follows if that screen is unplugged.
 
 **Does it send anything anywhere?** No. Its only network call is to GitHub, to look for new versions.
 

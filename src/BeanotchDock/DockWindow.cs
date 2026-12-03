@@ -94,7 +94,7 @@ public sealed partial class DockWindow : Window
         // The running apps, checked twice a second: cheap, and it also catches title and icon changes.
         poll = ui.CreateTimer();
         poll.Interval = TimeSpan.FromMilliseconds(500);
-        poll.Tick += (_, _) => { Refresh(); WatchFullscreen(); };
+        poll.Tick += (_, _) => { WatchScreen(); Refresh(); WatchFullscreen(); };
         poll.Start();
         // With auto-hide on, the pointer at the screen's bottom edge brings the dock up.
         hideCheck = ui.CreateTimer();
@@ -154,7 +154,7 @@ public sealed partial class DockWindow : Window
             iconStyle = settings.IconStyle;
             ReloadIcons();
         }
-        screen = DisplayArea.Primary.OuterBounds;
+        screen = TargetScreen();
         scale = Native.GetDpiForWindow(hwnd) / 96.0;
         var depth = (int)Math.Ceiling(view.Thickness * scale);
         var rect = settings.Edge switch
@@ -169,6 +169,13 @@ public sealed partial class DockWindow : Window
         lastShape = "";
         Refresh();
         Animate();
+    }
+
+    // The screen the dock sits on: the chosen display, or the primary one when none is chosen or it's gone.
+    private RectInt32 TargetScreen()
+    {
+        var all = DisplayArea.FindAll();
+        return settings.Display >= 0 && settings.Display < all.Count ? all[settings.Display].OuterBounds : DisplayArea.Primary.OuterBounds;
     }
 
     // Along the dock: across for the bottom and top edges, down for the sides.
@@ -224,6 +231,13 @@ public sealed partial class DockWindow : Window
             Animate();
         }
         else if (view.Tucked < 1) Animate();
+    }
+
+    // A screen unplugged, added or resized (or the chosen one gone): the dock moves to where it now belongs.
+    private void WatchScreen()
+    {
+        var now = TargetScreen();
+        if (now.X != screen.X || now.Y != screen.Y || now.Width != screen.Width || now.Height != screen.Height) Apply();
     }
 
     // Out of the way while something fills the screen, and back when it doesn't.

@@ -28,6 +28,8 @@ public sealed class DockSettings
     public bool Magnify { get; set; } = true;
     public double Magnification { get; set; } = 1.7;
     public DockEdge Edge { get; set; } = DockEdge.Bottom;
+    // Which screen the dock lives on: an index into the displays, or -1 to follow the primary one.
+    public int Display { get; set; } = -1;
     public DockTheme Theme { get; set; } = DockTheme.Auto;
     public double Opacity { get; set; } = 0.8;
     public double Roundness { get; set; } = 20;
@@ -87,8 +89,8 @@ public sealed class DockSettings
     public void Reset()
     {
         var d = new DockSettings();
-        (IconSize, Magnify, Magnification, Edge, Theme, Opacity, Roundness, Spacing, Margin, Labels, Indicator, IconStyle) =
-            (d.IconSize, d.Magnify, d.Magnification, d.Edge, d.Theme, d.Opacity, d.Roundness, d.Spacing, d.Margin, d.Labels, d.Indicator, d.IconStyle);
+        (IconSize, Magnify, Magnification, Edge, Display, Theme, Opacity, Roundness, Spacing, Margin, Labels, Indicator, IconStyle) =
+            (d.IconSize, d.Magnify, d.Magnification, d.Edge, d.Display, d.Theme, d.Opacity, d.Roundness, d.Spacing, d.Margin, d.Labels, d.Indicator, d.IconStyle);
         (AutoHide, HideDelay, Bounce, ShowRunning, ClickMinimizes, HideInFullscreen) =
             (d.AutoHide, d.HideDelay, d.Bounce, d.ShowRunning, d.ClickMinimizes, d.HideInFullscreen);
         (StartButton, Downloads, Trash, Separator, DownloadsStack, ShowRecent) =
