@@ -340,7 +340,7 @@ public sealed partial class DockWindow : Window
         var hovered = view.Hovered;
         if (hovered != hoverItem) { hoverItem = hovered; hoverSince = DateTimeOffset.Now; }
         var settled = previewFor is not null || DateTimeOffset.Now - hoverSince > TimeSpan.FromMilliseconds(550);
-        var wanted = settings.WindowPreviews && settings.Edge == DockEdge.Bottom && !dragging && !menuOpen && view.Tucked == 0
+        var wanted = settings.WindowPreviews && !dragging && !menuOpen && view.Tucked == 0
                      && hovered is { IsApp: true, Running: true, Recent: false } && settled;
         if (wanted && hovered != previewFor)
         {
@@ -357,9 +357,18 @@ public sealed partial class DockWindow : Window
     {
         preview ??= new PreviewWindow { Picked = w => { Shell.Activate([w]); HidePreview(); } };
         var at = AppWindow.Position;
-        var centre = at.X + (int)Math.Round(view.CentreOf(item) * scale);
-        var bottom = at.Y + (int)Math.Round((view.View.ActualHeight - view.AboveIcons) * scale);
-        preview.Show(item.Windows, centre, bottom, scale, Dark);
+        var size = AppWindow.Size;
+        // Along the dock to the icon's middle, and out from the screen's edge far enough to clear the magnified icons.
+        var a = view.CentreOf(item) * scale;
+        var c = view.AboveIcons * scale;
+        var (ax, ay) = settings.Edge switch
+        {
+            DockEdge.Top => (at.X + a, at.Y + c),
+            DockEdge.Left => (at.X + c, at.Y + a),
+            DockEdge.Right => (at.X + size.Width - c, at.Y + a),
+            _ => (at.X + a, at.Y + size.Height - c),
+        };
+        preview.Show(item.Windows, settings.Edge, (int)Math.Round(ax), (int)Math.Round(ay), scale, Dark);
         previewFor = item;
         view.Quiet = true;
         Animate();

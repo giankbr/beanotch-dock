@@ -41,10 +41,13 @@ public sealed partial class PreviewWindow : Window
         Native.Frameless(hwnd);
     }
 
-    // Shows the windows, centred over `centreX` with the bottom at `bottom` (screen pixels), at the dock's scale.
-    public void Show(IReadOnlyList<nint> windows, int centreX, int bottom, double scale, bool dark)
+    // Shows the windows beyond the icons on the dock's `edge`, anchored at (anchorX, anchorY) on the line the icons
+    // clear (screen pixels): a horizontal row along the bottom and top edges, a vertical column down the sides.
+    public void Show(IReadOnlyList<nint> windows, DockEdge edge, int anchorX, int anchorY, double scale, bool dark)
     {
         Clear();
+        var vertical = edge is DockEdge.Left or DockEdge.Right;
+        row.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
         Showing = [.. windows.Take(5)];
         panel.Background = new SolidColorBrush(dark ? Color.FromArgb(150, 28, 28, 32) : Color.FromArgb(170, 246, 246, 248));
         panel.BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(50, 255, 255, 255) : Color.FromArgb(30, 0, 0, 0));
@@ -71,21 +74,30 @@ public sealed partial class PreviewWindow : Window
             button.Click += (_, _) => Picked?.Invoke(window);
             row.Children.Add(button);
         }
-        int width = (int)Math.Round((Pad * 2 + Showing.Count * Tile + (Showing.Count - 1) * 8 + 2) * scale);
-        int height = (int)Math.Round((Pad * 2 + Shot + TitleHeight + 2) * scale);
-        Bounds = new RectInt32(centreX - width / 2, bottom - height, width, height);
+        var n = Showing.Count;
+        int width = (int)Math.Round((Pad * 2 + (vertical ? Tile : n * Tile + (n - 1) * 8) + 2) * scale);
+        int height = (int)Math.Round((Pad * 2 + (vertical ? n * (Shot + TitleHeight) + (n - 1) * 8 : Shot + TitleHeight) + 2) * scale);
+        // Anchored so the panel sits beyond the icons: above the bottom edge, below the top, beside the sides.
+        Bounds = edge switch
+        {
+            DockEdge.Top => new RectInt32(anchorX - width / 2, anchorY, width, height),
+            DockEdge.Left => new RectInt32(anchorX, anchorY - height / 2, width, height),
+            DockEdge.Right => new RectInt32(anchorX - width, anchorY - height / 2, width, height),
+            _ => new RectInt32(anchorX - width / 2, anchorY - height, width, height),
+        };
         AppWindow.MoveAndResize(Bounds);
         AppWindow.Show(false);
         for (var i = 0; i < Showing.Count; i++)
         {
             if (DwmRegisterThumbnail(hwnd, Showing[i], out var thumb) != 0) continue;
             thumbs.Add(thumb);
-            // Fitted inside its tile, keeping the window's shape.
+            // Fitted inside its tile, keeping the window's shape; tiles step across a row or down a column.
             DwmQueryThumbnailSourceSize(thumb, out var source);
             double boxW = Tile * scale, boxH = (Shot - 6) * scale;
             var fit = source.X > 0 && source.Y > 0 ? Math.Min(boxW / source.X, boxH / source.Y) : 1;
             double w = source.X * fit, h = source.Y * fit;
-            double left = (Pad + 1 + i * (Tile + 8)) * scale + (boxW - w) / 2, top = (Pad + 1) * scale + (boxH - h) / 2;
+            double tileX = (Pad + 1 + (vertical ? 0 : i * (Tile + 8))) * scale, tileY = (Pad + 1 + (vertical ? i * (Shot + TitleHeight + 8) : 0)) * scale;
+            double left = tileX + (boxW - w) / 2, top = tileY + (boxH - h) / 2;
             var props = new ThumbnailProperties
             {
                 Flags = 0x1 | 0x8, // DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE
