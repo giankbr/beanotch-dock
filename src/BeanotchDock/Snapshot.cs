@@ -49,12 +49,10 @@ public sealed partial class DockWindow
             await Task.Delay(2500);
             await File.WriteAllTextAsync(Path.Combine(dir, "items.txt"), string.Join(Environment.NewLine,
                 items.Select(i => $"{i.Kind} | {i.Label} | {i.Key} | running={i.Running} | icon={i.Icon is not null}")));
-            // Prove the jump list read path round-trips: seed real files into our own list, read them back. A clean
-            // runner has no app history, so this is the only way to photograph the feature working on Windows.
-            var seed = new[] { @"C:\Windows\System32\drivers\etc\hosts", @"C:\Windows\win.ini", @"C:\Windows\notepad.exe" }
-                .Where(File.Exists).ToList();
-            var probe = new[] { "Microsoft.Windows.Explorer", "MSEdge", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App" };
-            await File.WriteAllTextAsync(Path.Combine(dir, "jumplist.txt"), Services.JumpList.Diagnose(seed, probe));
+            // Prove the jump list read path works live: File Explorer always has its frequent folders, so reading them
+            // back through IApplicationDocumentLists shows the whole COM chain working on a real Windows runner.
+            await File.WriteAllTextAsync(Path.Combine(dir, "jumplist.txt"),
+                Services.JumpList.Diagnose(["Microsoft.Windows.Explorer", "MSEdge", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"]));
             await Pose("rest");
             await Render(dir, "dock-rest");
             // The pet on the bar.
@@ -106,7 +104,10 @@ public sealed partial class DockWindow
             HidePreview();
             view.Pointer = null;
             Animate();
-            ShowMenu(new Point(40, view.View.ActualHeight - 30));
+            // Over File Explorer, whose jump list (its frequent folders) fills the menu.
+            var forMenu = items.FirstOrDefault(i => i.IsApp && i.Key.Contains("explorer", StringComparison.OrdinalIgnoreCase))
+                          ?? items.FirstOrDefault(i => i.IsApp);
+            ShowMenu(new Point(forMenu is null ? 40 : forMenu.X + 20, view.View.ActualHeight - 30));
             await Pose("menu");
             // The Downloads stack, opened from its icon.
             if (items.FirstOrDefault(i => i.Kind == ItemKind.Downloads) is { } stack)

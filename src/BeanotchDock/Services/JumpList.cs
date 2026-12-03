@@ -76,68 +76,22 @@ static partial class JumpList
     [LibraryImport("ole32.dll")]
     private static partial int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint instance);
 
-    // Feeds a file into the current process's own jump list and the system's Recent list, the way an app records a
-    // document it just opened. Used only to prove the read path round-trips on a fresh machine.
-    [LibraryImport("shell32.dll", EntryPoint = "SHAddToRecentDocs", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial void AddToRecentDocs(uint flags, string path); // SHARD_PATHW = 3
-
-    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int SetCurrentProcessExplicitAppUserModelID(string appID);
-
-    // CI only: a fresh runner has no jump list history, so seed the process's own list with real files and read it back,
-    // proving the IApplicationDocumentLists path works end to end on real Windows. Reports each COM step's HRESULT and
-    // raw counts, so an empty result tells apart "no data" from "call failed" — and probes a few system apps that may
-    // already have history. The shell writes the list asynchronously, so give it a moment.
-    public static string Diagnose(IReadOnlyCollection<string> seedFiles, IReadOnlyCollection<string> probeAumids)
+    // CI only: a regression guard for the read path. Lists each app's Recent and Frequent entries, so a build's
+    // Snapshots artifact shows the jump list being read live on a real Windows runner — File Explorer always has its
+    // frequent folders, which is enough to prove the whole COM chain still works.
+    public static string Diagnose(IReadOnlyCollection<string> probeAumids)
     {
         var log = new System.Text.StringBuilder();
-        const string id = "Beanotch.Dock.SnapTest";
-        var set = SetCurrentProcessExplicitAppUserModelID(id);
-        log.AppendLine($"SetCurrentProcessExplicitAppUserModelID({id}) -> 0x{set:X8}");
-        foreach (var file in seedFiles) { AddToRecentDocs(3, file); log.AppendLine($"SHAddToRecentDocs: {file}"); }
-        System.Threading.Thread.Sleep(2000);
-
-        foreach (var aumid in new[] { id }.Concat(probeAumids))
+        foreach (var aumid in probeAumids)
         {
-            log.AppendLine();
             log.AppendLine($"# {aumid}");
-            foreach (var (name, type) in new[] { ("recent", 0u), ("frequent", 1u) })
+            foreach (var (name, frequent) in new[] { ("recent", false), ("frequent", true) })
             {
-                var co = CoCreateInstance(ApplicationDocumentLists, 0, 1, typeof(IApplicationDocumentLists).GUID, out var p);
-                if (co != 0 || p == 0) { log.AppendLine($"  {name}: CoCreateInstance -> 0x{co:X8}"); continue; }
-                try
-                {
-                    var lists = (IApplicationDocumentLists)Wrappers.GetOrCreateObjectForComInstance(p, CreateObjectFlags.UniqueInstance);
-                    lists.SetAppID(aumid);
-                    nint arr;
-                    try { arr = lists.GetList(type, 20, IID_IObjectArray); }
-                    catch (COMException e) { log.AppendLine($"  {name}: GetList threw 0x{e.HResult:X8}"); continue; }
-                    if (arr == 0) { log.AppendLine($"  {name}: GetList -> null"); continue; }
-                    try
-                    {
-                        var array = (IObjectArray)Wrappers.GetOrCreateObjectForComInstance(arr, CreateObjectFlags.UniqueInstance);
-                        var count = array.GetCount();
-                        log.AppendLine($"  {name}: GetCount = {count}");
-                        for (uint i = 0; i < count; i++)
-                        {
-                            try
-                            {
-                                var ip = array.GetAt(i, IID_IShellItem);
-                                try
-                                {
-                                    var item = (IShellItem)Wrappers.GetOrCreateObjectForComInstance(ip, CreateObjectFlags.UniqueInstance);
-                                    log.AppendLine($"    [{i}] {item.GetDisplayName(NORMALDISPLAY)} | {item.GetDisplayName(FILESYSPATH)}");
-                                }
-                                finally { Marshal.Release(ip); }
-                            }
-                            catch (COMException e) { log.AppendLine($"    [{i}] not an IShellItem (0x{e.HResult:X8})"); }
-                        }
-                    }
-                    finally { Marshal.Release(arr); }
-                }
-                catch (COMException e) { log.AppendLine($"  {name}: threw 0x{e.HResult:X8}"); }
-                finally { Marshal.Release(p); }
+                var entries = frequent ? Frequent(aumid, 20) : Recent(aumid, 20);
+                log.AppendLine($"  {name}: {entries.Count}");
+                foreach (var e in entries) log.AppendLine($"    {e.Label} | {e.Path}");
             }
+            log.AppendLine();
         }
         return log.ToString();
     }
